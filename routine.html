@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>✨ Futuristic Health & Routine AI</title>
+<style>
+  :root{
+    --bg1:#071126; --bg2:#0f2540;
+    --glass: rgba(255,255,255,0.06);
+    --glass-2: rgba(255,255,255,0.03);
+    --accent:#00e6ff; --accent2:#9d00ff; --good:#4caf50; --warn:#ffca28; --bad:#ff5252;
+    --glass-border: rgba(255,255,255,0.08);
+    --glass-glow: 0 6px 30px rgba(77, 208, 255, 0.06);
+    font-family: Inter, "Segoe UI", Roboto, system-ui, -apple-system, "Helvetica Neue", Arial;
+  }
+
+  /* page background gradient + rotated neon shapes */
+  html,body{height:100%; margin:0;}
+  body{
+    min-height:100vh;
+    background: linear-gradient(135deg,var(--bg1),var(--bg2));
+    color:#e6f7ff;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:48px;
+    overflow:hidden;
+  }
+
+  /* canvas for subtle particle/wave */
+  #bgCanvas{position:fixed; inset:0; z-index:0; pointer-events:none; opacity:0.55; filter:blur(6px);}
+
+  /* main container - glass card */
+  .app{
+    position:relative;
+    z-index:2;
+    width:100%;
+    max-width:1100px;
+    display:grid;
+    grid-template-columns: 420px 1fr;
+    gap:24px;
+    align-items:start;
+  }
+  .glass{
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-glow);
+    backdrop-filter: blur(8px) saturate(120%);
+    border-radius:14px;
+    padding:18px;
+  }
+
+  header.app-title{
+    grid-column: 1 / -1;
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+  }
+  header .logo{
+    display:flex; align-items:center; gap:12px;
+  }
+  .logo .orb{
+    width:56px; height:56px; border-radius:50%;
+    background: conic-gradient(from 90deg at 50% 50%, var(--accent), var(--accent2));
+    box-shadow: 0 6px 30px rgba(157,0,255,0.18), 0 3px 10px rgba(0,230,255,0.14);
+    display:flex; align-items:center; justify-content:center; color:#001;
+    font-weight:700;
+  }
+  header h1{margin:0; font-size:1.15rem; letter-spacing:0.6px;}
+  header p.sub{margin:0; opacity:0.8; font-size:0.86rem;}
+
+  /* left column - controls + tracker */
+  .left { display:flex; flex-direction:column; gap:14px; width:100%; }
+  .inputs { display:flex; flex-direction:column; gap:8px; }
+  .inputs input[type="number"], .inputs input[type="text"] {
+    width:100%; padding:12px 14px; border-radius:10px; outline:none; border:1px solid rgba(255,255,255,0.06);
+    background:transparent; color:inherit; font-size:0.95rem;
+    box-shadow: inset 0 -6px 18px rgba(0,0,0,0.12);
+  }
+
+  .row { display:flex; gap:8px; }
+  .btn {
+    cursor:pointer; border:none; padding:10px 12px; border-radius:10px; font-weight:600;
+    color:#001; background:linear-gradient(90deg,var(--accent),var(--accent2)); box-shadow:0 6px 18px rgba(0,230,255,0.08);
+    transition:transform .12s ease, box-shadow .12s;
+  }
+  .btn.secondary { background:linear-gradient(90deg,#ffd86b,#ff6b6b); color:#001; }
+  .btn.ghost { background:transparent; color:var(--accent); border:1px solid rgba(0,230,255,0.12); box-shadow:none; }
+
+  .btn:hover{ transform:translateY(-3px); }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; }
+
+  .card {
+    border-radius:12px; padding:12px; background:var(--glass-2); border:1px solid rgba(255,255,255,0.04);
+  }
+
+  /* progress bars */
+  .label { display:flex; justify-content:space-between; font-size:0.9rem; margin-bottom:6px; opacity:0.95; }
+  .pbar { height:14px; background:rgba(255,255,255,0.04); border-radius:14px; overflow:hidden; }
+  .pfill { height:100%; width:0%; text-align:right; padding-right:8px; font-size:0.8rem; font-weight:700; line-height:14px; color:#001; border-radius:14px; }
+
+  /* right column - tasks, tips, history */
+  .right { display:flex; flex-direction:column; gap:14px; }
+  .tasks-area { display:flex; gap:12px; align-items:flex-start; }
+  .task-editor { display:flex; gap:8px; align-items:center; flex-direction:column; width:320px; }
+  .task-editor input { width:100%; }
+
+  .task-list { list-style:none; padding:10px; margin:0; display:flex; flex-direction:column; gap:8px; }
+  .task-item {
+    display:flex; align-items:center; gap:12px; padding:10px; border-radius:10px; cursor:grab;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border:1px solid rgba(255,255,255,0.03);
+  }
+  .task-item.dragging{ opacity:0.6; transform:scale(.995); }
+  .task-item .title{ flex:1; font-weight:600; font-size:0.95rem; }
+  .task-item.done{ text-decoration:line-through; opacity:0.5; }
+
+  .small { font-size:0.85rem; opacity:0.85; }
+
+  /* summary/meal/tips */
+  .flex-grid { display:grid; grid-template-columns: repeat(2,1fr); gap:10px; }
+  .big { padding:16px; border-radius:12px; }
+
+  footer { grid-column:1/-1; text-align:center; font-size:0.82rem; opacity:0.8; margin-top:6px; }
+
+  /* neon glow accents for labels */
+  .neon { text-shadow: 0 0 10px rgba(0,230,255,0.18), 0 0 30px rgba(157,0,255,0.08); }
+
+  /* responsive */
+  @media (max-width:980px){
+    .app{ grid-template-columns: 1fr; padding:12px; }
+    .task-editor{ width:100%; }
+  }
+</style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+
+<div class="app" role="application" aria-label="Futuristic health & routine tracker">
+  <header class="app-title">
+    <div class="logo">
+      <div class="orb">AI</div>
+      <div>
+        <h1>FuturaHealth • Routine AI</h1>
+        <p class="sub">Track food, water, BMI, tasks & daily habits — gamified</p>
+      </div>
+    </div>
+    <div>
+      <button class="btn" id="resetAllBtn" title="Reset all data">Reset All</button>
+      <button class="btn ghost" id="darkToggle">Toggle Theme</button>
+    </div>
+  </header>
+
+  <!-- LEFT: Inputs & Trackers -->
+  <div class="glass left">
+    <div class="card">
+      <div style="display:flex; gap:10px; align-items:center; justify-content:space-between;">
+        <div>
+          <div class="small">Enter your details</div>
+          <div class="small" style="opacity:0.6">Weight, height, food & water</div>
+        </div>
+        <div class="small neon" id="dateNow"></div>
+      </div>
+
+      <div class="inputs" style="margin-top:12px">
+        <input id="weight" type="number" placeholder="⚖ Weight (kg)" inputmode="decimal" />
+        <input id="height" type="number" placeholder="📏 Height (cm)" inputmode="decimal" />
+        <div class="row">
+          <input id="food" type="number" placeholder="🥗 Food today (kg)" inputmode="decimal" />
+          <input id="water" type="number" placeholder="💧 Water (L)" inputmode="decimal" />
+        </div>
+        <div class="controls">
+          <button class="btn" id="checkBtn">Check Intake</button>
+          <button class="btn secondary" id="saveTaskDefaults">Load Routine</button>
+          <button class="btn ghost" id="exportBtn">Export JSON</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- food progress -->
+    <div class="card">
+      <div class="label"><span>🍽 Food</span><span id="foodPercent">0%</span></div>
+      <div class="pbar"><div id="foodFill" class="pfill" style="background:linear-gradient(90deg,var(--accent),var(--accent2));"></div></div>
+      <div class="label" style="margin-top:10px"><span>💧 Water</span><span id="waterPercent">0%</span></div>
+      <div class="pbar"><div id="waterFill" class="pfill" style="background:linear-gradient(90deg,#80ffd4,#00b894);"></div></div>
+    </div>
+
+    <!-- summary -->
+    <div class="card">
+      <div class="flex-grid">
+        <div class="big">
+          <div class="small">📉 BMI</div>
+          <div id="bmiVal" style="font-weight:800; font-size:1.25rem">—</div>
+          <div id="bmiText" class="small" style="margin-top:6px; opacity:0.85">Enter weight & height</div>
+        </div>
+        <div class="big">
+          <div class="small">🔥 Calories (est)</div>
+          <div id="calVal" style="font-weight:800; font-size:1.25rem">— kcal</div>
+          <div class="small" style="margin-top:6px; opacity:0.85">Based on weight × 30</div>
+        </div>
+      </div>
+      <div style="margin-top:10px; display:flex; gap:8px; justify-content:space-between; align-items:center;">
+        <div class="small">Status</div>
+        <div id="statusMsg" class="small neon">—</div>
+      </div>
+    </div>
+
+    <!-- suggestions -->
+    <div class="card">
+      <div class="small">💡 Daily tip</div>
+      <div id="dailyTip" style="font-weight:700; margin-top:6px">Click "Check Intake" to get personalized tips.</div>
+      <div style="height:8px"></div>
+      <div class="small">🍛 Meal suggestion</div>
+      <div id="mealSuggestion" style="font-weight:700; margin-top:6px">—</div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Tasks & History -->
+  <div class="glass right">
+    <div class="tasks-area">
+      <div class="card task-editor">
+        <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
+          <div style="font-weight:700">📋 Daily Tasks (max 5)</div>
+          <div class="small">Points: <span id="points">0</span></div>
+        </div>
+
+        <input id="taskInput" type="text" placeholder="Add a task (e.g., Eat keerai & carrot)" maxlength="80" />
+        <div style="display:flex; gap:8px; width:100%;">
+          <button class="btn" id="addTaskBtn">Add Task</button>
+          <button class="btn ghost" id="clearTasks">Clear Tasks</button>
+          <button class="btn secondary" id="completeAll">Complete All</button>
+        </div>
+
+        <div style="margin-top:10px; font-size:0.9rem; opacity:0.85">Tip: drag tasks to reorder → they are stored in this order.</div>
+      </div>
+
+      <div class="card" style="flex:1;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="font-weight:700">Today's Routine</div>
+          <div class="small">Mark done to earn points</div>
+        </div>
+
+        <ul id="taskList" class="task-list" aria-live="polite"></ul>
+      </div>
+    </div>
+
+    <!-- history & recent -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="font-weight:700">📅 Recent Activity</div>
+        <div class="small">Stored locally</div>
+      </div>
+      <div id="history" style="margin-top:10px; font-size:0.9rem; opacity:0.95">No history yet.</div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="font-weight:700">🧭 Quick Actions</div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn ghost" id="loadSample">Sample Day</button>
+          <button class="btn" id="viewJSON">View Data</button>
+        </div>
+      </div>
+      <div style="margin-top:10px" id="miniStats"></div>
+    </div>
+  </div>
+
+  <footer>Built for Sri • Futuristic UI • Local-first • Copy & run — Enjoy 🚀</footer>
+</div>
+
+<script>
+/* -------------------------
+   Helper & initial data
+   ------------------------- */
+const tipsPool = [
+  "Avoid oily & packaged foods. Prefer fresh home-cooked meals.",
+  "Include protein: lentils, paneer, eggs, tofu or pulses.",
+  "Drink ragi malt in morning for steady energy.",
+  "Have soaked dry fruits (almond, walnut) — small portion.",
+  "Add curry leaves powder to your dishes for digestion.",
+  "Infuse water with beetroot/carrot/mint depending on availability.",
+  "Do minimum 10-minute exercise + 5-minute yoga daily.",
+  "Eat green leafy keerai & carrots regularly for micronutrients."
+];
+const quotes = [
+  "Every small habit compounds — start today.",
+  "Consistency > intensity. Do a little every day.",
+  "You are what you repeatedly do."
+];
+const mealMap = {
+  Underweight: "Oats + milk + nuts + banana smoothie (calorie dense).",
+  Normal: "Grilled paneer, mixed veggie salad, 1 multigrain roti.",
+  Overweight: "Steamed veg, dal soup, small portion multigrain roti.",
+  Obese: "Leafy green salads, boiled beans, lemon water — light meals."
+};
+
+const defaultRoutine = [
+  "Eat keerai & carrots",
+  "Drink ragi malt (morning)",
+  "Eat soaked dry fruits (small portion)",
+  "Add curry leaves powder to food",
+  "10 min exercise + 5 min yoga"
+];
+
+const MAX_TASKS = 5;
+
+/* -------------------------
+   Canvas background (subtle particles/waves)
+   ------------------------- */
+const canvas = document.getElementById('bgCanvas');
+const ctx = canvas.getContext('2d');
+let W, H, particles = [];
+function resize() { W = canvas.width = innerWidth; H = canvas.height = innerHeight; }
+window.addEventListener('resize', resize); resize();
+
+function initParticles(n=80){
+  particles = [];
+  for(let i=0;i<n;i++){
+    particles.push({
+      x: Math.random()*W,
+      y: Math.random()*H,
+      r: 0.6+Math.random()*2.8,
+      vx: (Math.random()-0.5)*0.3,
+      vy: (Math.random()-0.5)*0.3,
+      hue: 180 + Math.random()*120
+    });
+  }
+}
+initParticles(90);
+
+function drawBG(){
+  ctx.clearRect(0,0,W,H);
+  // soft gradient
+  let g = ctx.createLinearGradient(0,0,W,H);
+  g.addColorStop(0,'rgba(12,20,40,0.6)');
+  g.addColorStop(1,'rgba(4,10,22,0.6)');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  // particles
+  for(let p of particles){
+    p.x += p.vx; p.y += p.vy;
+    if(p.x< -20) p.x = W+20; if(p.x>W+20) p.x=-20;
+    if(p.y< -20) p.y = H+20; if(p.y>H+20) p.y=-20;
+    ctx.beginPath();
+    ctx.fillStyle = `hsla(${p.hue},90%,60%,0.09)`;
+    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fill();
+    // glow ring
+    ctx.beginPath();
+    ctx.strokeStyle = `hsla(${p.hue},80%,60%,0.05)`;
+    ctx.arc(p.x,p.y,p.r*4,0,Math.PI*2);
+    ctx.stroke();
+  }
+  requestAnimationFrame(drawBG);
+}
+drawBG();
+
+/* -------------------------
+   DOM refs
+   ------------------------- */
+const weightEl = document.getElementById('weight');
+const heightEl = document.getElementById('height');
+const foodEl = document.getElementById('food');
+const waterEl = document.getElementById('water');
+const checkBtn = document.getElementById('checkBtn');
+const resetAllBtn = document.getElementById('resetAllBtn');
+const foodFill = document.getElementById('foodFill');
+const waterFill = document.getElementById('waterFill');
+const foodPercent = document.getElementById('foodPercent');
+const waterPercent = document.getElementById('waterPercent');
+const bmiVal = document.getElementById('bmiVal');
+const bmiText = document.getElementById('bmiText');
+const calVal = document.getElementById('calVal');
+const statusMsg = document.getElementById('statusMsg');
+const dailyTip = document.getElementById('dailyTip');
+const mealSuggestion = document.getElementById('mealSuggestion');
+const taskInput = document.getElementById('taskInput');
+const addTaskBtn = document.getElementById('addTaskBtn');
+const taskList = document.getElementById('taskList');
+const pointsEl = document.getElementById('points');
+const historyEl = document.getElementById('history');
+const dateNow = document.getElementById('dateNow');
+const exportBtn = document.getElementById('exportBtn');
+const loadSample = document.getElementById('loadSample');
+const clearTasksBtn = document.getElementById('clearTasks');
+const completeAllBtn = document.getElementById('completeAll');
+const saveTaskDefaultsBtn = document.getElementById('saveTaskDefaults');
+const darkToggle = document.getElementById('darkToggle');
+const miniStats = document.getElementById('miniStats');
+const viewJSON = document.getElementById('viewJSON');
+
+/* -------------------------
+   Local storage keys and state
+   ------------------------- */
+const STORAGE_KEYS = {
+  history: 'futura_history_v1',
+  tasks: 'futura_tasks_v1',
+  points: 'futura_points_v1'
+};
+
+let tasks = []; // {id,text,done}
+let points = Number(localStorage.getItem(STORAGE_KEYS.points) || 0);
+
+/* -------------------------
+   Utilities
+   ------------------------- */
+function nowDateStr(){ return new Date().toLocaleString(); }
+function rand(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function saveTasks(){ localStorage.setItem(STORAGE_KEYS.tasks, JSON.stringify(tasks)); }
+function savePoints(){ localStorage.setItem(STORAGE_KEYS.points, String(points)); }
+
+/* -------------------------
+   Render / UI updates
+   ------------------------- */
+function renderTasks(){
+  taskList.innerHTML = '';
+  tasks.forEach((t, idx) => {
+    const li = document.createElement('li');
+    li.className = 'task-item' + (t.done ? ' done' : '');
+    li.draggable = true;
+    li.dataset.id = t.id;
+    li.innerHTML = `
+      <input type="checkbox" ${t.done ? 'checked' : ''} aria-label="complete task ${t.text}" />
+      <div class="title">${escapeHtml(t.text)}</div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="btn ghost edit">Edit</button>
+        <button class="btn ghost delete">Del</button>
+      </div>
+    `;
+    // event delegation below
+    taskList.appendChild(li);
+  });
+  pointsEl.innerText = points;
+  attachTaskHandlers();
+  updateMiniStats();
+}
+
+function updateMiniStats(){
+  const total = tasks.length;
+  const done = tasks.filter(t=>t.done).length;
+  miniStats.innerHTML = `<div class="small">Tasks: ${done}/${total} done • Points: ${points}</div>`;
+}
+
+/* -------------------------
+   Task CRUD + drag reorder
+   ------------------------- */
+function addTask(text){
+  if(!text || !text.trim()) return alert('Enter a valid task.');
+  if(tasks.length >= MAX_TASKS) { alert('Max 5 tasks allowed. Delete some to add more.'); return; }
+  tasks.push({ id: 't'+Date.now(), text:text.trim(), done:false });
+  saveTasks(); renderTasks();
+}
+
+addTaskBtn.addEventListener('click', ()=>{ addTask(taskInput.value); taskInput.value=''; });
+taskInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ addTask(taskInput.value); taskInput.value=''; } });
+
+function attachTaskHandlers(){
+  // checkbox, edit, delete
+  taskList.querySelectorAll('li').forEach(li=>{
+    const id = li.dataset.id;
+    const idx = tasks.findIndex(t=>t.id===id);
+    const checkbox = li.querySelector('input[type="checkbox"]');
+    const editBtn = li.querySelector('.edit');
+    const delBtn = li.querySelector('.delete');
+
+    checkbox.onchange = ()=>{
+      tasks[idx].done = checkbox.checked;
+      if(checkbox.checked){ points += 10; }
+      else { points = Math.max(0, points - 10); }
+      savePoints(); saveTasks(); renderTasks(); saveHistorySnapshot();
+    };
+
+    editBtn.onclick = ()=>{
+      const newText = prompt('Edit task', tasks[idx].text);
+      if(newText !== null){ tasks[idx].text = newText.trim(); saveTasks(); renderTasks(); }
+    };
+
+    delBtn.onclick = ()=>{
+      if(confirm('Delete this task?')){
+        tasks.splice(idx,1); saveTasks(); renderTasks();
+      }
+    };
+
+    // drag-and-drop ordering
+    li.addEventListener('dragstart', (ev)=>{
+      li.classList.add('dragging');
+      ev.dataTransfer.setData('text/plain', id);
+    });
+    li.addEventListener('dragend', ()=>{ li.classList.remove('dragging'); });
+
+    li.addEventListener('dragover', (ev)=>{
+      ev.preventDefault();
+      const dragging = taskList.querySelector('.dragging');
+      if(!dragging) return;
+      const after = getDragAfterElement(taskList, ev.clientY);
+      if(after == null) taskList.appendChild(dragging);
+      else taskList.insertBefore(dragging, after);
+    });
+    li.addEventListener('drop', (ev)=>{
+      ev.preventDefault();
+      // rebuild tasks from DOM order
+      const newOrder = Array.from(taskList.children).map(n=>n.dataset.id);
+      tasks = newOrder.map(id => tasks.find(t=>t.id===id));
+      saveTasks();
+      renderTasks();
+    });
+  });
+}
+
+function getDragAfterElement(container, y){
+  const draggableElements = [...container.querySelectorAll('.task-item:not(.dragging)')];
+  return draggableElements.reduce((closest, child)=>{
+    const box = child.getBoundingClientRect();
+    const offset = y - box.top - box.height/2;
+    if(offset < 0 && offset > closest.offset){ return { offset: offset, element: child }; } else return closest;
+  }, { offset: Number.NEGATIVE_INFINITY }).element || null;
+}
+
+/* -------------------------
+   Task defaults / helpers
+   ------------------------- */
+document.getElementById('saveTaskDefaults').addEventListener('click', ()=>{
+  if(tasks.length) { if(!confirm('Replace existing tasks with default routine?')) return; tasks = []; }
+  defaultRoutine.forEach(t=> tasks.push({id:'t'+Date.now()+Math.random(), text:t, done:false}));
+  saveTasks(); renderTasks();
+});
+
+document.getElementById('clearTasks').addEventListener('click', ()=>{
+  if(confirm('Clear all tasks?')){ tasks = []; saveTasks(); renderTasks(); }
+});
+document.getElementById('completeAll').addEventListener('click', ()=>{
+  tasks.forEach(t=>{ if(!t.done){ t.done=true; points+=10; } });
+  saveTasks(); savePoints(); renderTasks(); saveHistorySnapshot();
+});
+
+/* -------------------------
+   Check Intake (main logic)
+   ------------------------- */
+checkBtn.addEventListener('click', ()=> {
+  const weight = parseFloat(weightEl.value);
+  const heightCm = parseFloat(heightEl.value);
+  const food = parseFloat(foodEl.value) || 0;
+  const water = parseFloat(waterEl.value) || 0;
+
+  if(isNaN(weight) || isNaN(heightCm) || weight<=0 || heightCm<=0){
+    return alert('Please enter valid weight & height.');
+  }
+
+  // calculate
+  const maxIntake = weight * 2;
+  const foodPerc = Math.min(100, (food / maxIntake) * 100);
+  const waterGoal = 2;
+  const waterPerc = Math.min(200, (water / waterGoal) * 100); // allow >100 to show overflow
+
+  foodFill.style.width = foodPerc + '%';
+  foodPercent.innerText = Math.round(foodPerc) + '%';
+  if(foodPerc < 50) foodFill.style.background = 'linear-gradient(90deg,#77dd77,#4caf50)';
+  else if(foodPerc < 90) foodFill.style.background = 'linear-gradient(90deg,#fff176,#ffca28)';
+  else if(foodPerc <= 100) foodFill.style.background = 'linear-gradient(90deg,#ffb74d,#ff9800)';
+  else foodFill.style.background = 'linear-gradient(90deg,#ff8a80,#ff5252)';
+
+  waterFill.style.width = Math.min(100, waterPerc) + '%';
+  waterPercent.innerText = Math.round(Math.min(100, waterPerc)) + '%';
+  if(waterPerc < 50) waterFill.style.background = 'linear-gradient(90deg,#ff8a80,#ff5252)';
+  else if(waterPerc < 100) waterFill.style.background = 'linear-gradient(90deg,#fff176,#ffca28)';
+  else waterFill.style.background = 'linear-gradient(90deg,#80ffd4,#00b894)';
+
+  // BMI
+  const h = heightCm/100;
+  const bmi = +(weight/(h*h)).toFixed(1);
+  bmiVal.innerText = bmi;
+  let bmTxt = 'Normal', status = 'Balanced';
+  if(bmi < 18.5) { bmTxt='Underweight'; status = 'Eat slightly more calorie dense & protein'; }
+  else if(bmi < 25) { bmTxt='Normal'; status = 'Great — maintain balanced diet'; }
+  else if(bmi < 30) { bmTxt='Overweight'; status = 'Reduce sugar & refined carbs; increase activity'; }
+  else { bmTxt='Obese'; status = 'Consult doctor & reduce caloric intake'; }
+  bmiText.innerText = bmTxt;
+  statusMsg.innerText = status;
+  calVal.innerText = Math.round(weight * 30) + ' kcal';
+
+  dailyTip.innerText = rand(tipsPool);
+  mealSuggestion.innerText = mealMap[bmTxt] || mealMap.Normal;
+
+  // save history snapshot
+  const history = JSON.parse(localStorage.getItem(STORAGE_KEYS.history) || '[]');
+  history.push({
+    date: new Date().toLocaleString(),
+    weight, heightCm, food, water, bmi, bmTxt, points
+  });
+  localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(history.slice(-30)));
+  updateHistoryUI();
+});
+
+/* -------------------------
+   History UI
+   ------------------------- */
+function updateHistoryUI(){
+  const history = JSON.parse(localStorage.getItem(STORAGE_KEYS.history) || '[]');
+  if(!history.length) { historyEl.innerText = 'No history yet. Use "Check Intake" to record a snapshot.'; return; }
+  historyEl.innerHTML = history.slice(-6).reverse().map(h=>{
+    return `<div style="padding:6px;border-radius:8px;margin-bottom:6px;background:rgba(255,255,255,0.02)">
+      <div style="display:flex;justify-content:space-between;"><div style="font-weight:700">${h.date}</div><div class="small">BMI ${h.bmi} • ${h.bmTxt}</div></div>
+      <div class="small">Weight ${h.weight}kg • Food ${h.food}kg • Water ${h.water}L • Points ${h.points}</div>
+    </div>`;
+  }).join('');
+}
+
+/* -------------------------
+   Persistence load
+   ------------------------- */
+function loadState(){
+  tasks = JSON.parse(localStorage.getItem(STORAGE_KEYS.tasks) || '[]');
+  points = Number(localStorage.getItem(STORAGE_KEYS.points) || points || 0);
+  renderTasks(); updateHistoryUI();
+}
+loadState();
+
+/* -------------------------
+   Misc UI actions
+   ------------------------- */
+resetAllBtn.addEventListener('click', ()=>{
+  if(!confirm('Reset all local data? This clears tasks, history and points.')) return;
+  localStorage.removeItem(STORAGE_KEYS.history);
+  localStorage.removeItem(STORAGE_KEYS.tasks);
+  localStorage.removeItem(STORAGE_KEYS.points);
+  tasks=[]; points=0; saveTasks(); savePoints(); renderTasks(); updateHistoryUI();
+  bmiVal.innerText='—'; bmiText.innerText='—'; calVal.innerText='— kcal'; dailyTip.innerText='Click Check Intake';
+  foodFill.style.width='0%'; waterFill.style.width='0%'; foodPercent.innerText='0%'; waterPercent.innerText='0%';
+});
+
+exportBtn.addEventListener('click', ()=>{
+  const data = {
+    tasks, points,
+    history: JSON.parse(localStorage.getItem(STORAGE_KEYS.history) || '[]')
+  };
+  const txt = JSON.stringify(data, null, 2);
+  const blob = new Blob([txt], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'futura_data.json'; a.click();
+  URL.revokeObjectURL(url);
+});
+
+loadSample.addEventListener('click', ()=>{
+  if(confirm('Load a sample day (pre-filled values & default tasks)?')){
+    weightEl.value = 65; heightEl.value = 170; foodEl.value = 1.2; waterEl.value = 1.6;
+    tasks = []; defaultRoutine.forEach(t=> tasks.push({id:'t'+Date.now()+Math.random(), text:t, done:false}));
+    saveTasks(); renderTasks();
+  }
+});
+
+viewJSON.addEventListener('click', ()=>{
+  const data = {
+    tasks, points,
+    history: JSON.parse(localStorage.getItem(STORAGE_KEYS.history) || '[]')
+  };
+  alert(JSON.stringify(data, null, 2).slice(0, 600) + (JSON.stringify(data).length>600 ? "\n\n... (truncated)" : ""));
+});
+
+document.getElementById('loadSample').addEventListener('click', ()=>{ /* handled above */ });
+
+document.getElementById('checkBtn').addEventListener('keydown', (e)=>{ if(e.key==='Enter') checkBtn.click(); });
+
+document.getElementById('addTaskBtn').addEventListener('keydown', (e)=>{ if(e.key==='Enter') addTaskBtn.click(); });
+
+document.getElementById('points').innerText = points;
+
+/* Save history snapshot when tasks completed / points change */
+function saveHistorySnapshot(){
+  const history = JSON.parse(localStorage.getItem(STORAGE_KEYS.history) || '[]');
+  history.push({
+    date: new Date().toLocaleString(),
+    event: 'tasks_updated',
+    tasks_snapshot: tasks.map(t=>({text:t.text, done:t.done})),
+    points
+  });
+  localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(history.slice(-120)));
+  updateHistoryUI();
+}
+
+/* date display */
+dateNow.innerText = new Date().toLocaleDateString();
+
+/* dark toggle */
+darkToggle.addEventListener('click', ()=>{ document.body.classList.toggle('dark'); });
+
+/* initial render */
+renderTasks(); updateHistoryUI();
+
+/* escape html for safety */
+function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* keyboard accessibility hint */
+document.addEventListener('keydown', (e)=>{
+  if(e.key==='/' && document.activeElement !== taskInput){ e.preventDefault(); taskInput.focus(); }
+});
+</script>
+</body>
+</html>
